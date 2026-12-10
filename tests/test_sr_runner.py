@@ -151,6 +151,25 @@ def test_open_position_in_dropped_coin_is_still_managed(tmp_path):
     assert t.s["positions"]["XYZ"]["bars_held"] == 1   # managed, not crashed or dropped
 
 
+def test_reset_equity_restarts_clock_and_keeps_history(tmp_path):
+    spot, nano = _feeds()
+    t = _trader(tmp_path, FakeData(spot, nano), T0 + 30 * H4 + 5 * M1)
+    t.init(1000.0)
+    t.s["closed"].append({"R": -1.0})
+    t.s["nonwin_streak"] = 5
+    t.reset_equity(2000.0)
+    assert t.s["equity"] == t.s["peak"] == t.s["start_equity"] == 2000.0
+    assert t.s["nonwin_streak"] == 0 and len(t.s["closed"]) == 1
+    _open_long(t)
+    with pytest.raises(RuntimeError):
+        t.reset_equity(3000.0)
+
+
+def test_a_sr_allows_2x_overshoot_a_br_hard_cap():
+    assert sr.SRTrader("x").risk.max_risk_mult == 2.0
+    assert sr.SRTrader("x", universe=sr.UNIVERSES["breadth"]).risk.max_risk_mult == 1.0
+
+
 def test_missing_state_refuses(tmp_path, monkeypatch):
     pings = []
     monkeypatch.setattr(sr, "ping", lambda suffix="": pings.append(suffix))

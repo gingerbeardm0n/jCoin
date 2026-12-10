@@ -66,11 +66,13 @@ class Universe:
     max_streak: int
     state_dir: str
     start_equity: float
+    max_risk_mult: float = 1.0   # how far a whole-contract trade may exceed the target risk
 
 
-# §9: A_SR = BTC+ETH, 1% risk, KILL_RULE.md thresholds.
+# §9: A_SR = BTC+ETH, 1% risk, KILL_RULE.md thresholds. Since 2026-12-10: $2,000 and up to 2x
+# target risk on whole-contract rounding, so one BTC contract fits (§9 amendment).
 A_SR = Universe("A_SR", tuple(LABELS), SPOT, NANO, dict(CONTRACT_SIZES), 0.01, 2, MAX_DD, MAX_STREAK,
-                "paper_state_sr", 1000.0)
+                "paper_state_sr", 2000.0, 2.0)
 # §11: A_BR = BTC+ETH + the §10 passers, 0.5% risk, max 4 concurrent, own kill thresholds.
 A_BR = Universe("A_BR", tuple(BREADTH_LABELS), {l: f"{l}-USD" for l in BREADTH_NANO},
                 dict(BREADTH_NANO), dict(BREADTH_CONTRACT_SIZES), 0.005, 4, 0.346, 41,
@@ -104,7 +106,7 @@ class SRTrader:
         self.data = data or CoinbaseData()
         self.now_ms = now_ms or (lambda: int(time.time() * 1000))
         self.risk = risk or RiskConfig(self.u.risk_frac, 1, self.u.max_concurrent,
-                                       lot_sizes=dict(self.u.lots), max_risk_mult=1.0)
+                                       lot_sizes=dict(self.u.lots), max_risk_mult=self.u.max_risk_mult)
         self.s: dict = {}
         self._min_cache: dict = {}
 
@@ -120,6 +122,16 @@ class SRTrader:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.s, indent=1), encoding="utf-8")
         tmp.replace(self.path)
+
+    def reset_equity(self, equity: float) -> None:
+        """New paper clock at `equity` (closed-trade history kept). Refuses with open positions."""
+        if self.s["positions"]:
+            raise RuntimeError(f"close open positions first: {sorted(self.s['positions'])}")
+        s = self.s
+        s.update(equity=equity, start_equity=equity, peak=equity, clock_start_ms=self.now_ms(),
+                 nonwin_streak=0)
+        self.save()
+        log.info(self.u.name + " equity reset to %.2f (new paper clock)", equity)
 
     def init(self, equity: float) -> None:
         """Fresh paper clock: mark the latest closed spot bar as processed, no backfill."""
@@ -311,6 +323,8 @@ def main(argv=None) -> int:
     ap.add_argument("--state-dir", default=None, help="default: the universe's own state dir")
     ap.add_argument("--init", action="store_true", help="start a fresh paper clock")
     ap.add_argument("--start-equity", type=float, default=None, help="default: the universe's start equity")
+    ap.add_argument("--reset-equity", type=float, default=None,
+                    help="restart the paper clock at this equity (no open positions allowed), then exit")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -324,6 +338,9 @@ def main(argv=None) -> int:
         t.init(args.start_equity or u.start_equity)
         return 0
     t.load()
+    if args.reset_equity is not None:
+        t.reset_equity(args.reset_equity)
+        return 0
     if t.s["hard_halted"]:
         print(f"{u.name} HALTED ({t.s['halt_reason']}) -- see VALIDATION_RULES.md restart procedure")
         return 5

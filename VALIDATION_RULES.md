@@ -306,3 +306,11 @@ differences. §10 passed SHIB on Binance's 1000SHIB contract, whose prices are ~
 was tested. A_BR keeps 9 coins. The two trades stay in its record (they were really taken) and are marked reviewed in
 `pipeline/parity_ack.json`. The kill thresholds and gate are unchanged; from here gate 1 counts trades in the other 9
 coins plus any SHIB trades already closed.
+
+**§9 / A sizing amendment (2026-12-10, Joel's decision):** the 2026-10-28 hard cap is reversed for **A and A_SR**
+(A_BR keeps its hard cap). Whole-contract trades may again risk up to **2×** the 1% target, and both paper accounts
+restart at **$2,000** (A was $883.48, A_SR $956.38; both had no open positions). Reason: at ~$900 under the hard
+cap, one 0.01-BTC contract (~$10–15 at risk vs an $8.83 cap) never fit, so both bots had been ETH-only since 10-28
+and missed BTC entirely (replay: the 2026-11-14 BTC short, about +3.5R). Closed-trade history and parity records are
+kept. The kill-rule clocks (drawdown peak, losing streak) restart from the reset, per `KILL_RULE.md`. Thresholds and
+the §9 gate are otherwise unchanged; analyses should split at 2026-10-28 and at 2026-12-10.
