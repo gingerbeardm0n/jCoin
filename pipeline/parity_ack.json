@@ -1,0 +1,6 @@
+[
+  {"bot": "A_BR", "symbol": "SHIB", "side": "short", "entry_bar": "2026-11-12T12:00:00+00:00",
+   "reason": "SHIB tick too coarse on Coinbase; regime flipped vs later data. SHIB dropped 2026-12-10 (VALIDATION_RULES §11 amendment)"},
+  {"bot": "A_BR", "symbol": "SHIB", "side": "short", "entry_bar": "2026-11-13T00:00:00+00:00",
+   "reason": "SHIB tick too coarse on Coinbase; regime flipped vs later data. SHIB dropped 2026-12-10 (VALIDATION_RULES §11 amendment)"}
+]

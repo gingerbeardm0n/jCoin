@@ -297,3 +297,12 @@ that reason. Joel's decision, 2026-11-09: add a third paper bot. A and A_SR are 
 **§11 gate 3 value (computed 2026-11-09, before any A_BR paper trade):** paper average R must be ≥ **−0.41**.
 That is the 5th percentile of a 60-trade average R bootstrapped (100,000 draws, seed 20261109) from the 1,429 dev
 trades of the §10 portfolio at 0.5% risk, max 4 concurrent (dev mean +0.38).
+
+**§11 amendment (2026-12-10): SHIB removed from A_BR entries.** The parity ledger flagged A_BR's first two SHIB
+trades (2026-11-12 12:00 and 11-13 00:00 shorts): on today's Coinbase data both signals sit in a "range" regime, so
+the tested logic would not have taken them. Cause: Coinbase quotes SHIB-USD at ~$0.0000044 with a $0.00000001 tick
+(≈0.2% per tick), so 4h highs and lows tie constantly and the swing/regime classification flips on one-tick data
+differences. §10 passed SHIB on Binance's 1000SHIB contract, whose prices are ~10× finer, so live SHIB is not what
+was tested. A_BR keeps 9 coins. The two trades stay in its record (they were really taken) and are marked reviewed in
+`pipeline/parity_ack.json`. The kill thresholds and gate are unchanged; from here gate 1 counts trades in the other 9
+coins plus any SHIB trades already closed.

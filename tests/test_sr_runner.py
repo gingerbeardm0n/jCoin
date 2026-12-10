@@ -115,7 +115,8 @@ def test_stale_spot_feed_raises(tmp_path):
 
 def test_breadth_universe_config():
     u = sr.UNIVERSES["breadth"]
-    assert len(u.labels) == 10 and set(u.labels) == set(u.nano) == set(u.lots) == set(u.spot)
+    assert len(u.labels) == 9 and "SHIB" not in u.labels
+    assert set(u.labels) <= set(u.nano) == set(u.lots) == set(u.spot)
     assert u.risk_frac == 0.005 and u.max_concurrent == 4 and (u.max_dd, u.max_streak) == (0.346, 41)
     t = sr.SRTrader("x", universe=u)
     assert t.risk.max_concurrent == 4 and t.risk.max_risk_mult == 1.0 and t.dir.name == "x"
@@ -130,6 +131,24 @@ def test_breadth_shib_sizing_uses_nano_units():
     entry, stop = 0.00444, 0.00444 * 0.97      # 3% stop
     size, risk = size_position(5000.0, EnterIntent("SHIB", Side.LONG, stop, 0.0001), entry, t.risk)
     assert size % 10000 == 0 and size > 0 and risk <= 25.0 + 1e-9
+
+
+def test_open_position_in_dropped_coin_is_still_managed(tmp_path):
+    spot, nano = _feeds()
+    entry = T0 + 28 * H4
+    spot["XYZ-USD"] = _bars(30, T0, 100.0)
+    nano["XYZ-NANO"] = _bars(30, T0, 101.0)
+    u = sr.Universe("T", ("BTC",), {"BTC": "BTC-USD", "XYZ": "XYZ-USD"},
+                    {"BTC": "BIP-20DEC30-CDE", "XYZ": "XYZ-NANO"}, {"BTC": 0.01, "XYZ": 1.0},
+                    0.01, 2, 0.4, 33, "x", 1000.0)
+    data = FakeData(spot, nano)
+    data.bars_4h = lambda pid, limit: (spot if pid.endswith("-USD") else nano)[pid][-limit:]
+    t = sr.SRTrader(tmp_path / "s", data=data, now_ms=lambda: T0 + 30 * H4 + 5 * M1, universe=u)
+    t.init(1000.0)
+    t.s["last_bar_ms"] = entry
+    _open_long(t, label="XYZ", entry_ms=entry)
+    t.tick()
+    assert t.s["positions"]["XYZ"]["bars_held"] == 1   # managed, not crashed or dropped
 
 
 def test_missing_state_refuses(tmp_path, monkeypatch):

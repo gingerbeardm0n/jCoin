@@ -72,7 +72,7 @@ class Universe:
 A_SR = Universe("A_SR", tuple(LABELS), SPOT, NANO, dict(CONTRACT_SIZES), 0.01, 2, MAX_DD, MAX_STREAK,
                 "paper_state_sr", 1000.0)
 # §11: A_BR = BTC+ETH + the §10 passers, 0.5% risk, max 4 concurrent, own kill thresholds.
-A_BR = Universe("A_BR", tuple(BREADTH_LABELS), {l: f"{l}-USD" for l in BREADTH_LABELS},
+A_BR = Universe("A_BR", tuple(BREADTH_LABELS), {l: f"{l}-USD" for l in BREADTH_NANO},
                 dict(BREADTH_NANO), dict(BREADTH_CONTRACT_SIZES), 0.005, 4, 0.346, 41,
                 "paper_state_br", 5000.0)
 UNIVERSES = {"a_sr": A_SR, "breadth": A_BR}
@@ -135,13 +135,15 @@ class SRTrader:
     def tick(self) -> None:
         now = self.now_ms()
         self._min_cache = {}
-        spot = {l: _closed(self.data.bars_4h(self.u.spot[l], SPOT_BARS), BAR_MS, now) for l in self.u.labels}
+        # Coins dropped from the universe while a position is open are still managed (never entered).
+        fetch = list(self.u.labels) + [l for l in self.s["positions"] if l not in self.u.labels]
+        spot = {l: _closed(self.data.bars_4h(self.u.spot[l], SPOT_BARS), BAR_MS, now) for l in fetch}
         newest = min(rows[-1][0] for rows in spot.values())
         if now - newest > STALE_MS:
             raise StaleFeed(f"newest closed spot 4h bar {_iso(newest)} is "
                             f"{(now - newest) / 3.6e6:.1f}h old")
         nano = {l: {r[0]: r for r in _closed(self.data.bars_4h(self.u.nano[l], 200), BAR_MS, now)}
-                for l in self.u.labels}
+                for l in fetch}
         new_bars = sorted({r[0] for rows in spot.values() for r in rows if r[0] > self.s["last_bar_ms"]})
         for b in new_bars:
             close_ms = b + BAR_MS
@@ -259,7 +261,7 @@ class SRTrader:
             "atr": a, "size": size, "risk_dollars": risk_dollars, "basis": basis,
             "bars_held": 0, "checked_ms": b + BAR_MS, "last_price": entry_fill,
         }
-        log.info(self.u.name + " ENTER %s %s size=%g @ nano %.2f (spot %.2f, stop %.2f spot, risk $%.2f)",
+        log.info(self.u.name + " ENTER %s %s size=%g @ nano %.6g (spot %.6g, stop %.6g spot, risk $%.2f)",
                  label, sig["side"], size, entry_fill, entry_ref, stop, risk_dollars)
 
     def _close(self, label, exit_fill, exit_ms, kind):
@@ -282,7 +284,7 @@ class SRTrader:
         s["closed"].append({"symbol": label, "side": p["side"], "entry_time": _iso(p["entry_ms"] + BAR_MS),
                             "exit_time": _iso(exit_ms), "entry_fill": p["entry_fill"], "exit_fill": exit_fill,
                             "size": p["size"], "pnl": pnl, "R": R, "funding": funding, "exit_kind": kind})
-        log.info(self.u.name + " EXIT %s %s %s @ %.2f R=%+.3f pnl=%+.2f equity=%.2f",
+        log.info(self.u.name + " EXIT %s %s %s @ %.6g R=%+.3f pnl=%+.2f equity=%.2f",
                  label, p["side"], kind, exit_fill, R, pnl, s["equity"])
         dd = 1 - s["equity"] / s["peak"]
         if not s["hard_halted"] and (dd > self.u.max_dd or s["nonwin_streak"] > self.u.max_streak):

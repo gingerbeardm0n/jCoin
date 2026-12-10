@@ -54,6 +54,26 @@ def _frames(start: dt.datetime, end: dt.datetime, spot_ids=SPOT_PRODUCTS, nano_i
     return cut(spot), cut(nano)
 
 
+def _acks(root: Path) -> dict:
+    """Reviewed mismatches (pipeline/parity_ack.json): (bot, symbol, side, entry bar) -> reason."""
+    p = root / "pipeline" / "parity_ack.json"
+    if not p.exists():
+        return {}
+    return {(a["bot"], a["symbol"], a["side"], _ts(a["entry_bar"])): a["reason"]
+            for a in json.loads(p.read_text(encoding="utf-8"))}
+
+
+def _apply_acks(rows, acks):
+    """Turn reviewed FLAG rows into ACK rows; return (rows, remaining flag count)."""
+    out, flags = [], 0
+    for b, s, sd, e, p, r, d, st, n in rows:
+        if st.startswith("FLAG") and (b, s, sd, e) in acks:
+            st = f"ACK (reviewed): {acks[(b, s, sd, e)]}"
+        flags += st.startswith("FLAG")
+        out.append((b, s, sd, e, p, r, d, st, n))
+    return out, flags
+
+
 def _index(trades):
     return {(t["symbol"], t["side"], t["entry_time"]): t for t in trades}
 
@@ -94,13 +114,14 @@ def main(argv=None) -> int:
          if _ts(t["entry_time"]) >= A_VENUE_SWITCH and t.get("exit_reason") != "halt"]
     sr = [t for t in _closed(root / "paper_state_sr" / "state.json") if t.get("exit_kind") != "halt"]
     now = dt.datetime.now(UTC)
+    acks = _acks(root)
     out = ["# Paper parity ledger", "", f"Generated {now:%Y-%m-%d %H:%M} UTC. Tolerance ±{TOL_R}R. "
            f"A checked from {A_VENUE_SWITCH:%Y-%m-%d} (Coinbase prices).", ""]
     flags = 0
     if a or sr:
         earliest = min(_ts(t["entry_time"]) for t in a + sr)
         spot, nano = _frames(min(earliest - dt.timedelta(days=150), now), now)
-        rows, flags = build(a, sr, spot, nano)
+        rows, flags = _apply_acks(build(a, sr, spot, nano)[0], acks)
         out += ["| Bot | Symbol | Side | Entry bar | Paper R | Replay R | dR | Status | Note |",
                 "|---|---|---|---|---|---|---|---|---|"]
         f = lambda v: "—" if v is None else f"{v:+.3f}"
@@ -112,8 +133,9 @@ def main(argv=None) -> int:
     if br:
         earliest = min(_ts(t["entry_time"]) for t in br)
         spot_br, nano_br = _frames(min(earliest - dt.timedelta(days=150), now), now,
-                                   {l: f"{l}-USD" for l in BREADTH_LABELS}, BREADTH_NANO)
-        rows, n = build([], br, spot_br, nano_br, sr_name="A_BR")
+                                   {l: f"{l}-USD" for l in BREADTH_LABELS},
+                                   {l: BREADTH_NANO[l] for l in BREADTH_LABELS})
+        rows, n = _apply_acks(build([], br, spot_br, nano_br, sr_name="A_BR")[0], acks)
         flags += n
         f = lambda v: "—" if v is None else f"{v:+.3f}"
         out += ["", "## A_BR (breadth)", "",

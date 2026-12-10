@@ -24,6 +24,14 @@ def test_matching_trades_pass_and_mismatches_flag():
     assert flags == 2
 
 
+def test_acknowledged_flags_do_not_count():
+    e = dt.datetime(2026, 11, 12, 12, tzinfo=dt.timezone.utc)
+    rows = [("A_BR", "SHIB", "short", e, -1.6, None, None, "FLAG: no matching replay trade", ""),
+            ("A_BR", "XRP", "long", e, -1.0, None, None, "FLAG: no matching replay trade", "")]
+    out, flags = pl_._apply_acks(rows, {("A_BR", "SHIB", "short", e): "reviewed"})
+    assert flags == 1 and out[0][7].startswith("ACK") and out[1][7].startswith("FLAG")
+
+
 def test_sr_trades_matched_one_bar_later():
     spot = {"BTC": _frame(13), "ETH": _frame(14)}
     nano = spot
