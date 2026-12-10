@@ -132,9 +132,10 @@ def main(argv=None) -> int:
     br = [t for t in _closed(root / "paper_state_br" / "state.json") if t.get("exit_kind") != "halt"]
     if br:
         earliest = min(_ts(t["entry_time"]) for t in br)
+        # Replay every coin the paper bot actually traded, including ones dropped since.
+        labels = sorted(set(BREADTH_LABELS) | {t["symbol"] for t in br})
         spot_br, nano_br = _frames(min(earliest - dt.timedelta(days=150), now), now,
-                                   {l: f"{l}-USD" for l in BREADTH_LABELS},
-                                   {l: BREADTH_NANO[l] for l in BREADTH_LABELS})
+                                   {l: f"{l}-USD" for l in labels}, {l: BREADTH_NANO[l] for l in labels})
         rows, n = _apply_acks(build([], br, spot_br, nano_br, sr_name="A_BR")[0], acks)
         flags += n
         f = lambda v: "—" if v is None else f"{v:+.3f}"
