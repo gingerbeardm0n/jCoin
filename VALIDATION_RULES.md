@@ -314,3 +314,5 @@ cap, one 0.01-BTC contract (~$10–15 at risk vs an $8.83 cap) never fit, so bot
 and missed BTC entirely (replay: the 2026-11-14 BTC short, about +3.5R). Closed-trade history and parity records are
 kept. The kill-rule clocks (drawdown peak, losing streak) restart from the reset, per `KILL_RULE.md`. Thresholds and
 the §9 gate are otherwise unchanged; analyses should split at 2026-10-28 and at 2026-12-10.
+**Follow-up (2026-12-10, Joel):** A and A_SR raised again, from $2,000 to **$5,000** (reset 17:58 UTC, no open positions,
+no trades in between), matching A_BR. All three paper bots now run on $5,000 simulated accounts.

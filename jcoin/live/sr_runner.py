@@ -69,10 +69,10 @@ class Universe:
     max_risk_mult: float = 1.0   # how far a whole-contract trade may exceed the target risk
 
 
-# §9: A_SR = BTC+ETH, 1% risk, KILL_RULE.md thresholds. Since 2026-12-10: $2,000 and up to 2x
+# §9: A_SR = BTC+ETH, 1% risk, KILL_RULE.md thresholds. Since 2026-12-10: $5,000 and up to 2x
 # target risk on whole-contract rounding, so one BTC contract fits (§9 amendment).
 A_SR = Universe("A_SR", tuple(LABELS), SPOT, NANO, dict(CONTRACT_SIZES), 0.01, 2, MAX_DD, MAX_STREAK,
-                "paper_state_sr", 2000.0, 2.0)
+                "paper_state_sr", 5000.0, 2.0)
 # §11: A_BR = BTC+ETH + the §10 passers, 0.5% risk, max 4 concurrent, own kill thresholds.
 A_BR = Universe("A_BR", tuple(BREADTH_LABELS), {l: f"{l}-USD" for l in BREADTH_NANO},
                 dict(BREADTH_NANO), dict(BREADTH_CONTRACT_SIZES), 0.005, 4, 0.346, 41,
